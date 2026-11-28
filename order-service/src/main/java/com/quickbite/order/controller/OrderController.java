@@ -5,7 +5,7 @@ import com.quickbite.order.service.OrderService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-
+import com.quickbite.order.dto.OrderTrackingResponse;
 @RestController
 @RequestMapping("/orders")
 public class OrderController {
@@ -44,7 +44,11 @@ public class OrderController {
 
         return orderService.getOrdersByRestaurant(restaurantId);
     }
-
+ // Get order tracking history
+    @GetMapping("/{id}/tracking")
+    public OrderTrackingResponse getOrderTracking(@PathVariable Long id) {
+        return orderService.getOrderTracking(id);
+    }
     @PutMapping("/{id}/status")
     public Order updateStatus(
             @PathVariable Long id,

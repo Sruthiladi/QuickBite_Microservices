@@ -84,6 +84,11 @@ private boolean isAuthorized(
     }
 
     // USER permissions
+ // Track order status
+    if (method == HttpMethod.GET &&
+            path.matches("/orders/\\d+/tracking")) {
+        return true;
+    }
     if ("USER".equals(role)) {
 
         // Browse restaurants and menus
