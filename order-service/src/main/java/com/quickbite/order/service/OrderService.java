@@ -43,22 +43,23 @@ public class OrderService {
             PaymentResponse paymentResponse =
                     paymentClient.makePayment(paymentRequest);
 
-            // Check payment result
-            if ("SUCCESS".equalsIgnoreCase(
-                    paymentResponse.getPaymentStatus())) {
+            if (paymentResponse != null &&
+                    "SUCCESS".equalsIgnoreCase(
+                            paymentResponse.getPaymentStatus())) {
 
                 savedOrder.setStatus("CONFIRMED");
 
             } else {
-
                 savedOrder.setStatus("PAYMENT_FAILED");
             }
-
         } catch (Exception e) {
+            System.err.println("Payment failed for Order ID: "
+                    + savedOrder.getOrderId());
+
+            e.printStackTrace();
 
             savedOrder.setStatus("PAYMENT_FAILED");
         }
-
         return orderRepository.save(savedOrder);
     }
 

@@ -104,6 +104,10 @@ private boolean isAuthorized(
                 path.equals("/payments")) {
             return true;
         }
+        if (path.matches("/payments/order/\\d+") &&
+                method == HttpMethod.GET) {
+            return true;
+        }
     }
 
     // RESTAURANT_OWNER permissions
