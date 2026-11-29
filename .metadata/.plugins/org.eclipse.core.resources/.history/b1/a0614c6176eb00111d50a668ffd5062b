@@ -1,5 +1,0 @@
-package com.quickbite.order.enums;
-
-public class OrderStatus {
-
-}

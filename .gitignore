@@ -16,3 +16,9 @@
 .env.*
 application-local.properties
 application-local.yml.
+
+# Database backups
+database/backups/
+
+# Eclipse workspace metadata
+.metadata/

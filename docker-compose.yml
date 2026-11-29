@@ -1,0 +1,136 @@
+
+services:
+
+  # ---------------- MYSQL DATABASE ----------------
+  mysql:
+    image: mysql:9.5.0
+    container_name: quickbite-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/backups/quickbite_auth.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
+      - ./database/backups/quickbite_restaurant.sql:/docker-entrypoint-initdb.d/02-restaurant.sql:ro
+      - ./database/backups/quickbite_order.sql:/docker-entrypoint-initdb.d/03-order.sql:ro
+      - ./database/backups/quickbite_payment.sql:/docker-entrypoint-initdb.d/04-payment.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
+  # ---------------- EUREKA SERVER ----------------
+  eureka-server:
+    build: ./eureka-server
+    image: quickbite-eureka:latest
+    container_name: quickbite-eureka
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+  # ---------------- AUTH SERVICE ----------------
+  auth-service:
+    build: ./auth-service
+    image: quickbite-auth:latest
+    container_name: quickbite-auth
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/quickbite_auth?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true"
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  # ---------------- RESTAURANT SERVICE ----------------
+  restaurant-service:
+    build: ./restaurant-service
+    image: quickbite-restaurant:latest
+    container_name: quickbite-restaurant
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/quickbite_restaurant?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true"
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  # ---------------- PAYMENT SERVICE ----------------
+  payment-service:
+    build: ./payment-service
+    image: quickbite-payment:latest
+    container_name: quickbite-payment
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/quickbite_payment?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true"
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  # ---------------- ORDER SERVICE ----------------
+  order-service:
+    build: ./order-service
+    image: quickbite-order:latest
+    container_name: quickbite-order
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/quickbite_order?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true"
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+  # ---------------- API GATEWAY ----------------
+  api-gateway:
+    build: ./api-gateway
+    image: quickbite-gateway:latest
+    container_name: quickbite-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_started
+      auth-service:
+        condition: service_started
+      restaurant-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+volumes:
+  mysql_data:
